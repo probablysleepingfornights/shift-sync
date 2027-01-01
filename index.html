@@ -1,0 +1,622 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#0b1020" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Shift Sync" />
+  <title>Shift Sync</title>
+  <style>
+    :root {
+      --bg: #0b1020;
+      --card: #131b31;
+      --card-2: #192440;
+      --border: rgba(255,255,255,0.09);
+      --text: #f3f6fc;
+      --muted: #9aa7c2;
+      --accent: #6ea8fe;
+      --working: #f59e0b;
+      --working-bg: rgba(245, 158, 11, 0.16);
+      --off: #34d399;
+      --off-bg: rgba(52, 211, 153, 0.15);
+      --leave: #a78bfa;
+      --leave-bg: rgba(167, 139, 250, 0.16);
+      --override: #38bdf8;
+      --override-bg: rgba(56, 189, 248, 0.16);
+      --danger: #f87171;
+    }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100dvh;
+      padding: env(safe-area-inset-top) 16px calc(env(safe-area-inset-bottom) + 28px);
+    }
+    .wrap { max-width: 520px; margin: 0 auto; }
+    header {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 14px 0 10px;
+    }
+    .brand { font-size: 1.2rem; font-weight: 700; letter-spacing: -0.02em; }
+    .sync-pill {
+      display: inline-flex; align-items: center; gap: 6px;
+      font-size: 0.78rem; color: var(--muted);
+      background: var(--card); border: 1px solid var(--border);
+      padding: 6px 10px; border-radius: 999px;
+    }
+    .dot { width: 8px; height: 8px; border-radius: 50%; background: #64748b; }
+    .dot.ok { background: var(--off); }
+    .dot.err { background: var(--danger); }
+
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      padding: 18px;
+      margin-bottom: 14px;
+    }
+    .nav-row {
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+      margin-bottom: 14px;
+    }
+    button {
+      font: inherit; color: var(--text);
+      background: var(--card-2); border: 1px solid var(--border);
+      border-radius: 12px; padding: 10px 12px; cursor: pointer;
+    }
+    button:active { transform: scale(0.98); }
+    button.primary { background: #2563eb; border-color: #3b82f6; font-weight: 600; }
+    button.ghost { background: transparent; }
+    button.danger { background: rgba(248,113,113,0.14); border-color: rgba(248,113,113,0.35); color: #fecaca; }
+    input[type="date"], input[type="email"], input[type="password"], input[type="text"], input[type="time"], select, textarea {
+      width: 100%; font: inherit; color: var(--text);
+      background: var(--bg); border: 1px solid var(--border);
+      border-radius: 12px; padding: 10px 12px;
+    }
+    .date-label { text-align: center; flex: 1; font-weight: 600; font-size: 0.96rem; }
+
+    .hero { text-align: center; padding: 8px 0 4px; }
+    .badge {
+      display: inline-block; padding: 5px 12px; border-radius: 999px;
+      font-size: 0.78rem; font-weight: 700; letter-spacing: 0.05em; text-transform: uppercase;
+    }
+    .badge.W { background: var(--working-bg); color: var(--working); }
+    .badge.O { background: var(--off-bg); color: var(--off); }
+    .badge.L { background: var(--leave-bg); color: var(--leave); }
+    .shift-title { font-size: 2.1rem; font-weight: 800; margin: 12px 0 4px; letter-spacing: -0.03em; }
+    .shift-time { font-size: 1.15rem; color: var(--muted); }
+    .overnight-note { font-size: 0.85rem; color: var(--accent); margin-top: 4px; }
+    .meta-row {
+      display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-top: 14px;
+    }
+    .chip {
+      font-size: 0.78rem; padding: 4px 10px; border-radius: 999px;
+      background: var(--card-2); color: var(--muted); border: 1px solid var(--border);
+    }
+    .chip.override { background: var(--override-bg); color: var(--override); border-color: rgba(56,189,248,0.35); }
+
+    .actions { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 14px; }
+    .strip {
+      display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; margin-top: 12px;
+    }
+    .day-tile {
+      background: var(--card-2); border: 1px solid var(--border);
+      border-radius: 14px; padding: 8px 4px; text-align: center; cursor: pointer;
+    }
+    .day-tile.active { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+    .day-tile .d-name { font-size: 0.72rem; color: var(--muted); }
+    .day-tile .d-num { font-size: 0.88rem; font-weight: 700; margin: 2px 0; }
+    .day-tile .d-dot { width: 7px; height: 7px; border-radius: 50%; margin: 4px auto 0; }
+    .d-dot.W { background: var(--working); }
+    .d-dot.O { background: var(--off); }
+    .d-dot.L { background: var(--leave); }
+
+    .field { margin-bottom: 12px; }
+    .field label { display: block; font-size: 0.82rem; color: var(--muted); margin-bottom: 5px; }
+    .row-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .modal-backdrop {
+      position: fixed; inset: 0; background: rgba(4, 8, 18, 0.76);
+      display: none; align-items: flex-end; justify-content: center; z-index: 50;
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal {
+      width: 100%; max-width: 520px; background: var(--card);
+      border-top-left-radius: 24px; border-top-right-radius: 24px;
+      border: 1px solid var(--border); padding: 20px 18px calc(env(safe-area-inset-bottom) + 22px);
+      max-height: 88dvh; overflow-y: auto;
+    }
+    .modal h3 { margin: 0 0 12px; font-size: 1.1rem; }
+    .preview-box {
+      background: var(--bg); border: 1px solid var(--border); border-radius: 12px;
+      padding: 10px 12px; font-size: 0.84rem; color: var(--muted); margin-bottom: 12px;
+    }
+    .hidden { display: none !important; }
+    .small-note { font-size: 0.78rem; color: var(--muted); line-height: 1.45; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <div class="brand">Shift Sync</div>
+      <div class="sync-pill">
+        <span class="dot" id="syncDot"></span>
+        <span id="syncText">Locked</span>
+      </div>
+    </header>
+
+    <!-- LOGIN VIEW -->
+    <section class="card" id="loginCard">
+      <h2 style="margin:0 0 6px;font-size:1.15rem;">Sign in</h2>
+      <p class="small-note" style="margin:0 0 14px;">Private two-device schedule sync. No personal details are stored.</p>
+      <form id="loginForm">
+        <div class="field">
+          <label for="emailInput">Email</label>
+          <input type="email" id="emailInput" autocomplete="username" required />
+        </div>
+        <div class="field">
+          <label for="passwordInput">Password</label>
+          <input type="password" id="passwordInput" autocomplete="current-password" required />
+        </div>
+        <button type="submit" class="primary" style="width:100%;">Unlock Schedule</button>
+        <button type="button" id="previewModeBtn" class="ghost" style="width:100%;margin-top:8px;">Preview UI (Demo Mode)</button>
+        <p id="loginError" class="small-note" style="color:var(--danger);margin-top:10px;"></p>
+      </form>
+    </section>
+
+    <!-- APP VIEW -->
+    <main id="appView" class="hidden">
+      <section class="card">
+        <div class="nav-row">
+          <button type="button" id="prevDayBtn" aria-label="Previous day">←</button>
+          <div class="date-label" id="dateLabel">—</div>
+          <button type="button" id="nextDayBtn" aria-label="Next day">→</button>
+          <input type="date" id="datePicker" style="width:auto;padding:8px 10px;" />
+        </div>
+
+        <div class="hero">
+          <div class="badge W" id="statusBadge">WORKING</div>
+          <div class="shift-title" id="shiftTitle">—</div>
+          <div class="shift-time" id="shiftTime"></div>
+          <div class="overnight-note hidden" id="overnightNote"></div>
+          <div class="meta-row">
+            <span class="chip" id="sourceChip">Roster</span>
+            <span class="chip override hidden" id="overrideChip">Manual Override</span>
+          </div>
+        </div>
+
+        <div class="actions">
+          <button type="button" class="primary" id="editBtn">Change Shift / Times</button>
+          <button type="button" id="todayBtn">Jump to Today</button>
+        </div>
+
+        <div class="strip" id="dayStrip"></div>
+      </section>
+
+      <section class="card">
+        <div class="actions" style="margin-top:0;">
+          <button type="button" id="openUploadBtn">Upload Roster (CSV / JSON)</button>
+          <button type="button" class="ghost" id="signOutBtn">Sign Out</button>
+        </div>
+        <p class="small-note" id="rosterMeta" style="margin:10px 0 0;">
+          Loaded 210 roster days (2026-11-30 to 2027-06-27). Fallback: 210-day cycle from 2026-11-30.
+        </p>
+      </section>
+    </main>
+  </div>
+
+  <!-- EDIT MODAL -->
+  <div class="modal-backdrop" id="editModal">
+    <div class="modal">
+      <h3>Edit Shift (<span id="editDateText"></span>)</h3>
+      <div class="field">
+        <label for="editStatus">Availability</label>
+        <select id="editStatus">
+          <option value="W">Working</option>
+          <option value="O">Off (RDO)</option>
+          <option value="L">Leave</option>
+        </select>
+      </div>
+      <div class="field">
+        <label for="editLabel">Shift Label</label>
+        <input type="text" id="editLabel" placeholder="e.g. Day Shift, Night Shift, RTW / Admin" />
+      </div>
+      <div class="row-2">
+        <div class="field">
+          <label for="editStart">Start Time</label>
+          <input type="time" id="editStart" />
+        </div>
+        <div class="field">
+          <label for="editEnd">End Time</label>
+          <input type="time" id="editEnd" />
+        </div>
+      </div>
+      <div class="actions">
+        <button type="button" class="primary" id="saveOverrideBtn">Save &amp; Sync</button>
+        <button type="button" id="closeEditBtn">Cancel</button>
+      </div>
+      <button type="button" class="danger hidden" id="resetOverrideBtn" style="width:100%;margin-top:10px;">
+        Reset to Roster / Cycle
+      </button>
+    </div>
+  </div>
+
+  <!-- UPLOAD MODAL -->
+  <div class="modal-backdrop" id="uploadModal">
+    <div class="modal">
+      <h3>Upload Roster</h3>
+      <p class="small-note" style="margin:0 0 10px;">
+        Upload CSV (<code>date,shift,start_time,end_time,status</code>) or JSON object keyed by <code>YYYY-MM-DD</code>. Manual overrides are preserved.
+      </p>
+      <div class="field">
+        <input type="file" id="rosterFileInput" accept=".csv,.json,text/csv,application/json" />
+      </div>
+      <div class="field">
+        <label for="rosterPaste">Or paste CSV / JSON</label>
+        <textarea id="rosterPaste" rows="5" placeholder="2027-03-01,Day Shift,07:00,19:00,W"></textarea>
+      </div>
+      <div class="preview-box" id="uploadPreview">No file parsed yet.</div>
+      <div class="actions">
+        <button type="button" class="primary" id="applyUploadBtn" disabled>Apply &amp; Keep Overrides</button>
+        <button type="button" id="closeUploadBtn">Close</button>
+      </div>
+    </div>
+  </div>
+
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/11.1.0/firebase-app.js";
+    import {
+      getAuth, onAuthStateChanged, signInWithEmailAndPassword, signOut
+    } from "https://www.gstatic.com/firebasejs/11.1.0/firebase-auth.js";
+    import {
+      getFirestore, doc, onSnapshot, setDoc, deleteDoc, enableIndexedDbPersistence
+    } from "https://www.gstatic.com/firebasejs/11.1.0/firebase-firestore.js";
+
+    const firebaseConfig = {
+      apiKey: "AIzaSyD30hEfI-3Kn-5fiIZDV0FujEdhwYyixUw",
+      authDomain: "shift-sync-app-50147.firebaseapp.com",
+      projectId: "shift-sync-app-50147",
+      storageBucket: "shift-sync-app-50147.firebasestorage.app",
+      messagingSenderId: "941094115293",
+      appId: "1:941094115293:web:13900ecca6694abc4c8834",
+      measurementId: "G-B96HRBE4CW"
+    };
+
+    // Baked-in roster from jettShiftPlannerv1.xls (2026-11-30 to 2027-06-27)
+    const BAKED_ROSTER = {"2026-11-30":["W","Day Shift","07:00","19:00",0],"2026-12-01":["W","Day Shift","07:00","19:00",0],"2026-12-02":["W","Night Shift","19:00","07:00",1],"2026-12-03":["W","Night Shift","19:00","07:00",1],"2026-12-04":["O","Off (RDO)","","",0],"2026-12-05":["O","Off (RDO)","","",0],"2026-12-06":["W","Afternoon Shift","14:00","00:00",0],"2026-12-07":["O","Off (RDO)","","",0],"2026-12-08":["W","Day Shift","07:00","19:00",0],"2026-12-09":["W","Day Shift","07:00","19:00",0],"2026-12-10":["W","Night Shift","19:00","07:00",1],"2026-12-11":["W","Night Shift","19:00","07:00",1],"2026-12-12":["O","Off (RDO)","","",0],"2026-12-13":["O","Off (RDO)","","",0],"2026-12-14":["O","Off (RDO)","","",0],"2026-12-15":["W","Custom Shift","07:00","16:30",0],"2026-12-16":["L","Sick Leave","","",0],"2026-12-17":["L","Sick Leave","","",0],"2026-12-18":["W","Night Shift","20:30","07:00",1],"2026-12-19":["W","Night Shift","19:00","07:00",1],"2026-12-20":["O","Off (RDO)","","",0],"2026-12-21":["O","Off (RDO)","","",0],"2026-12-22":["O","Off (RDO)","","",0],"2026-12-23":["W","Custom Shift","07:00","15:00",0],"2026-12-24":["W","Custom Shift","07:00","18:00",0],"2026-12-25":["W","Day Shift","07:00","19:00",0],"2026-12-26":["W","Night Shift","19:00","07:00",1],"2026-12-27":["L","Sick Leave","","",0],"2026-12-28":["O","Off (RDO)","","",0],"2026-12-29":["O","Off (RDO)","","",0],"2026-12-30":["W","Custom Shift","07:00","13:00",0],"2026-12-31":["O","Off (RDO)","","",0],"2027-01-01":["W","Day Shift (08\u201320)","08:00","20:00",0],"2027-01-02":["W","Day Shift","07:00","19:00",0],"2027-01-03":["W","Night Shift","19:00","07:00",1],"2027-01-04":["W","Night Shift","19:00","07:00",1],"2027-01-05":["O","Off (RDO)","","",0],"2027-01-06":["W","Night Shift","19:00","07:00",1],"2027-01-07":["O","Off (RDO)","","",0],"2027-01-08":["W","Day Shift","07:00","19:00",0],"2027-01-09":["W","Day Shift","07:00","19:00",0],"2027-01-10":["W","Day Shift","07:00","19:00",0],"2027-01-11":["W","Night Shift","19:00","07:00",1],"2027-01-12":["W","Night Shift","19:00","07:00",1],"2027-01-13":["O","Off (RDO)","","",0],"2027-01-14":["O","Off (RDO)","","",0],"2027-01-15":["O","Off (RDO)","","",0],"2027-01-16":["W","Day Shift","07:00","19:00",0],"2027-01-17":["W","Day Shift (08\u201320)","08:00","20:00",0],"2027-01-18":["W","Day Shift (08\u201320)","08:00","20:00",0],"2027-01-19":["W","Night Shift","19:00","07:00",1],"2027-01-20":["W","Night Shift","19:00","07:00",1],"2027-01-21":["O","Off (RDO)","","",0],"2027-01-22":["O","Off (RDO)","","",0],"2027-01-23":["O","Off (RDO)","","",0],"2027-01-24":["O","Off (RDO)","","",0],"2027-01-25":["W","Day Shift (08\u201320)","08:00","20:00",0],"2027-01-26":["W","Day Shift (08\u201320)","08:00","20:00",0],"2027-01-27":["W","Night Shift","19:00","07:00",1],"2027-01-28":["W","Night Shift","19:00","07:00",1],"2027-01-29":["O","Off (RDO)","","",0],"2027-01-30":["O","Off (RDO)","","",0],"2027-01-31":["O","Off (RDO)","","",0],"2027-02-01":["O","Off (RDO)","","",0],"2027-02-02":["W","Day Shift","07:00","19:00",0],"2027-02-03":["W","Day Shift","07:00","19:00",0],"2027-02-04":["W","Night Shift","19:00","07:00",1],"2027-02-05":["W","Night Shift","19:00","07:00",1],"2027-02-06":["O","Off (RDO)","","",0],"2027-02-07":["O","Off (RDO)","","",0],"2027-02-08":["O","Off (RDO)","","",0],"2027-02-09":["O","Off (RDO)","","",0],"2027-02-10":["W","Day Shift","07:00","19:00",0],"2027-02-11":["W","Day Shift","07:00","19:00",0],"2027-02-12":["W","Late Shift","11:00","23:00",0],"2027-02-13":["W","Night Shift","19:00","07:00",1],"2027-02-14":["O","Off (RDO)","","",0],"2027-02-15":["O","Off (RDO)","","",0],"2027-02-16":["O","Off (RDO)","","",0],"2027-02-17":["O","Off (RDO)","","",0],"2027-02-18":["W","Day Shift","07:00","19:00",0],"2027-02-19":["W","Day Shift","07:00","19:00",0],"2027-02-20":["W","Night Shift","19:00","07:00",1],"2027-02-21":["W","Night Shift","19:00","07:00",1],"2027-02-22":["O","Off (RDO)","","",0],"2027-02-23":["O","Off (RDO)","","",0],"2027-02-24":["O","Off (RDO)","","",0],"2027-02-25":["O","Off (RDO)","","",0],"2027-02-26":["W","Day Shift","07:00","19:00",0],"2027-02-27":["W","Day Shift","07:00","19:00",0],"2027-02-28":["W","Late Shift","11:00","23:00",0],"2027-03-01":["W","Late Shift","11:00","23:00",0],"2027-03-02":["O","Off (RDO)","","",0],"2027-03-03":["O","Off (RDO)","","",0],"2027-03-04":["O","Off (RDO)","","",0],"2027-03-05":["O","Off (RDO)","","",0],"2027-03-06":["W","Day Shift","07:00","19:00",0],"2027-03-07":["W","Day Shift","07:00","19:00",0],"2027-03-08":["W","Night Shift","19:00","07:00",1],"2027-03-09":["W","Night Shift","19:00","07:00",1],"2027-03-10":["O","Off (RDO)","","",0],"2027-03-11":["O","Off (RDO)","","",0],"2027-03-12":["O","Off (RDO)","","",0],"2027-03-13":["O","Off (RDO)","","",0],"2027-03-14":["W","Day Shift","07:00","19:00",0],"2027-03-15":["W","Day Shift","07:00","19:00",0],"2027-03-16":["W","Night Shift","19:00","07:00",1],"2027-03-17":["W","Night Shift","19:00","07:00",1],"2027-03-18":["O","Off (RDO)","","",0],"2027-03-19":["O","Off (RDO)","","",0],"2027-03-20":["O","Off (RDO)","","",0],"2027-03-21":["O","Off (RDO)","","",0],"2027-03-22":["W","Day Shift (08\u201320)","08:00","20:00",0],"2027-03-23":["W","Day Shift","07:00","19:00",0],"2027-03-24":["W","Night Shift","19:00","07:00",1],"2027-03-25":["W","Night Shift","19:00","07:00",1],"2027-03-26":["O","Off (RDO)","","",0],"2027-03-27":["O","Off (RDO)","","",0],"2027-03-28":["O","Off (RDO)","","",0],"2027-03-29":["O","Off (RDO)","","",0],"2027-03-30":["W","Day Shift (08\u201320)","08:00","20:00",0],"2027-03-31":["W","Day Shift (08\u201320)","08:00","20:00",0],"2027-04-01":["W","Night Shift","19:00","07:00",1],"2027-04-02":["W","Night Shift","19:00","07:00",1],"2027-04-03":["O","Off (RDO)","","",0],"2027-04-04":["O","Off (RDO)","","",0],"2027-04-05":["O","Off (RDO)","","",0],"2027-04-06":["O","Off (RDO)","","",0],"2027-04-07":["W","Day Shift","07:00","19:00",0],"2027-04-08":["W","Day Shift","07:00","19:00",0],"2027-04-09":["W","Night Shift","19:00","07:00",1],"2027-04-10":["W","Night Shift","19:00","07:00",1],"2027-04-11":["O","Off (RDO)","","",0],"2027-04-12":["O","Off (RDO)","","",0],"2027-04-13":["O","Off (RDO)","","",0],"2027-04-14":["O","Off (RDO)","","",0],"2027-04-15":["W","Day Shift","07:00","19:00",0],"2027-04-16":["W","Day Shift","07:00","19:00",0],"2027-04-17":["W","Night Shift","19:00","07:00",1],"2027-04-18":["W","Night Shift","19:00","07:00",1],"2027-04-19":["O","Off (RDO)","","",0],"2027-04-20":["O","Off (RDO)","","",0],"2027-04-21":["O","Off (RDO)","","",0],"2027-04-22":["O","Off (RDO)","","",0],"2027-04-23":["W","0700 1900","","",0],"2027-04-24":["W","Day Shift","07:00","19:00",0],"2027-04-25":["W","Night Shift","19:00","07:00",1],"2027-04-26":["W","Night Shift","19:00","07:00",1],"2027-04-27":["O","Off (RDO)","","",0],"2027-04-28":["O","Off (RDO)","","",0],"2027-04-29":["O","Off (RDO)","","",0],"2027-04-30":["O","Off (RDO)","","",0],"2027-05-01":["W","0700 1900","","",0],"2027-05-02":["W","0700 1900","","",0],"2027-05-03":["W","Night Shift","19:00","07:00",1],"2027-05-04":["W","Night Shift","19:00","07:00",1],"2027-05-05":["O","Off (RDO)","","",0],"2027-05-06":["O","Off (RDO)","","",0],"2027-05-07":["O","Off (RDO)","","",0],"2027-05-08":["O","Off (RDO)","","",0],"2027-05-09":["W","Day Shift","07:00","19:00",0],"2027-05-10":["W","Day Shift","07:00","19:00",0],"2027-05-11":["W","Night Shift","19:00","07:00",1],"2027-05-12":["W","Night Shift","19:00","07:00",1],"2027-05-13":["O","Off (RDO)","","",0],"2027-05-14":["O","Off (RDO)","","",0],"2027-05-15":["O","Off (RDO)","","",0],"2027-05-16":["O","Off (RDO)","","",0],"2027-05-17":["L","Annual Leave","","",0],"2027-05-18":["L","Annual Leave","","",0],"2027-05-19":["L","Annual Leave","","",0],"2027-05-20":["L","Annual Leave","","",0],"2027-05-21":["L","Annual Leave","","",0],"2027-05-22":["L","Leave (AL RDO)","","",0],"2027-05-23":["L","Leave (AL RDO)","","",0],"2027-05-24":["L","Annual Leave","","",0],"2027-05-25":["L","Annual Leave","","",0],"2027-05-26":["L","Annual Leave","","",0],"2027-05-27":["L","Annual Leave","","",0],"2027-05-28":["L","Annual Leave","","",0],"2027-05-29":["L","Leave (AL RDO)","","",0],"2027-05-30":["L","Leave (AL RDO)","","",0],"2027-05-31":["L","Annual Leave","","",0],"2027-06-01":["L","Annual Leave","","",0],"2027-06-02":["L","Annual Leave","","",0],"2027-06-03":["L","Annual Leave","","",0],"2027-06-04":["L","Annual Leave","","",0],"2027-06-05":["L","Leave (AL RDO)","","",0],"2027-06-06":["L","Leave (AL RDO)","","",0],"2027-06-07":["L","Annual Leave","","",0],"2027-06-08":["L","Annual Leave","","",0],"2027-06-09":["L","Annual Leave","","",0],"2027-06-10":["L","Annual Leave","","",0],"2027-06-11":["L","Annual Leave","","",0],"2027-06-12":["L","Leave (AL RDO)","","",0],"2027-06-13":["L","Leave (AL RDO)","","",0],"2027-06-14":["W","RTW / Admin","08:00","16:00",0],"2027-06-15":["W","RTW / Admin","08:00","16:00",0],"2027-06-16":["W","RTW / Admin","08:00","16:00",0],"2027-06-17":["W","RTW / Admin","08:00","16:00",0],"2027-06-18":["W","RTW / Admin","08:00","16:00",0],"2027-06-19":["O","Off (RDO)","","",0],"2027-06-20":["O","Off (RDO)","","",0],"2027-06-21":["W","RTW / Admin","08:00","16:00",0],"2027-06-22":["W","RTW / Admin","08:00","16:00",0],"2027-06-23":["W","RTW / Admin","08:00","16:00",0],"2027-06-24":["W","RTW / Admin","08:00","16:00",0],"2027-06-25":["W","RTW / Admin","08:00","16:00",0],"2027-06-26":["O","Off (RDO)","","",0],"2027-06-27":["O","Off (RDO)","","",0]};
+
+    const app = initializeApp(firebaseConfig);
+    const auth = getAuth(app);
+    const db = getFirestore(app);
+    enableIndexedDbPersistence(db).catch(() => {});
+
+    const CYCLE_START = "2026-11-30";
+    let currentDate = todayISO();
+    let rosterOverlay = {}; // uploaded roster updates
+    let overrides = {};     // manual edits from either phone
+    let pendingUpload = null;
+    let unsubRoster = null;
+    let unsubOverrides = null;
+
+    const $ = (id) => document.getElementById(id);
+
+    function todayISO() {
+      const now = new Date();
+      const y = now.getFullYear();
+      const m = String(now.getMonth() + 1).padStart(2, "0");
+      const d = String(now.getDate()).padStart(2, "0");
+      return `${y}-${m}-${d}`;
+    }
+
+    function parseISO(iso) {
+      const [y, m, d] = iso.split("-").map(Number);
+      return new Date(Date.UTC(y, m - 1, d));
+    }
+
+    function addDays(iso, delta) {
+      const dt = parseISO(iso);
+      dt.setUTCDate(dt.getUTCDate() + delta);
+      return dt.toISOString().slice(0, 10);
+    }
+
+    function formatLongDate(iso) {
+      const dt = parseISO(iso);
+      return dt.toLocaleDateString("en-AU", {
+        weekday: "short", day: "numeric", month: "short", year: "numeric", timeZone: "UTC"
+      });
+    }
+
+    function fallbackCycleShift(iso) {
+      const diffDays = Math.floor((parseISO(iso) - parseISO(CYCLE_START)) / 86400000);
+      const pos = ((diffDays % 210) + 210) % 210;
+      if (pos < 168) {
+        const rPos = pos % 8;
+        if (rPos === 0 || rPos === 1) return { status: "W", shift: "Day Shift", start: "07:00", end: "19:00", overnight: false, source: "Cycle" };
+        if (rPos === 2 || rPos === 3) return { status: "W", shift: "Night Shift", start: "19:00", end: "07:00", overnight: true, source: "Cycle" };
+        return { status: "O", shift: "Off (RDO)", start: "", end: "", overnight: false, source: "Cycle" };
+      }
+      if (pos < 196) {
+        return { status: "L", shift: "Annual Leave", start: "", end: "", overnight: false, source: "Cycle" };
+      }
+      const dow = parseISO(iso).getUTCDay();
+      if (dow >= 1 && dow <= 4) {
+        return { status: "W", shift: "RTW / Admin", start: "08:00", end: "16:00", overnight: false, source: "Cycle" };
+      }
+      return { status: "O", shift: "Off (RDO)", start: "", end: "", overnight: false, source: "Cycle" };
+    }
+
+    function getEffectiveShift(iso) {
+      let base;
+      if (rosterOverlay[iso]) {
+        const r = rosterOverlay[iso];
+        base = { status: r.status, shift: r.shift, start: r.start || "", end: r.end || "", overnight: Boolean(r.overnight), source: "Uploaded Roster" };
+      } else if (BAKED_ROSTER[iso]) {
+        const [sc, shift, start, end, ov] = BAKED_ROSTER[iso];
+        base = { status: sc, shift, start, end, overnight: Boolean(ov), source: "Roster v1" };
+      } else {
+        base = fallbackCycleShift(iso);
+      }
+
+      if (overrides[iso]) {
+        const o = overrides[iso];
+        return {
+          status: o.status || base.status,
+          shift: o.shift || base.shift,
+          start: o.start ?? "",
+          end: o.end ?? "",
+          overnight: Boolean(o.overnight),
+          source: base.source,
+          isOverride: true
+        };
+      }
+      return { ...base, isOverride: false };
+    }
+
+    function render() {
+      const info = getEffectiveShift(currentDate);
+      $("dateLabel").textContent = formatLongDate(currentDate);
+      $("datePicker").value = currentDate;
+
+      const badge = $("statusBadge");
+      badge.className = `badge ${info.status}`;
+      badge.textContent = info.status === "W" ? "WORKING" : info.status === "O" ? "OFF (RDO)" : "LEAVE";
+
+      $("shiftTitle").textContent = info.shift;
+      $("shiftTime").textContent = (info.start && info.end) ? `${info.start} – ${info.end}` : "No shift hours";
+
+      const ovNote = $("overnightNote");
+      if (info.overnight && info.end) {
+        ovNote.textContent = `Finishes next morning (${info.end})`;
+        ovNote.classList.remove("hidden");
+      } else {
+        ovNote.classList.add("hidden");
+      }
+
+      $("sourceChip").textContent = info.source;
+      $("overrideChip").classList.toggle("hidden", !info.isOverride);
+
+      const strip = $("dayStrip");
+      strip.innerHTML = "";
+      for (let offset = -2; offset <= 2; offset++) {
+        const d = addDays(currentDate, offset);
+        const s = getEffectiveShift(d);
+        const dt = parseISO(d);
+        const tile = document.createElement("div");
+        tile.className = `day-tile ${offset === 0 ? "active" : ""}`;
+        tile.innerHTML = `
+          <div class="d-name">${dt.toLocaleDateString("en-AU", { weekday: "short", timeZone: "UTC" })}</div>
+          <div class="d-num">${dt.getUTCDate()} ${dt.toLocaleDateString("en-AU", { month: "short", timeZone: "UTC" })}</div>
+          <div class="d-dot ${s.status}"></div>
+        `;
+        tile.onclick = () => { currentDate = d; render(); };
+        strip.appendChild(tile);
+      }
+    }
+
+    function setSyncState(state, text) {
+      $("syncDot").className = `dot ${state}`;
+      $("syncText").textContent = text;
+    }
+
+    onAuthStateChanged(auth, (user) => {
+      if (unsubRoster) unsubRoster();
+      if (unsubOverrides) unsubOverrides();
+
+      if (!user) {
+        $("loginCard").classList.remove("hidden");
+        $("appView").classList.add("hidden");
+        setSyncState("", "Locked");
+        return;
+      }
+
+      $("loginCard").classList.add("hidden");
+      $("appView").classList.remove("hidden");
+      setSyncState("ok", "Synced");
+      render();
+
+      unsubRoster = onSnapshot(doc(db, "shiftSync", "rosterOverlay"), (snap) => {
+        rosterOverlay = snap.exists() ? (snap.data().days || {}) : {};
+        render();
+      }, () => setSyncState("err", "Sync issue"));
+
+      unsubOverrides = onSnapshot(doc(db, "shiftSync", "overrides"), (snap) => {
+        overrides = snap.exists() ? (snap.data().days || {}) : {};
+        render();
+      }, () => setSyncState("err", "Sync issue"));
+    });
+
+    $("loginForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      $("loginError").textContent = "";
+      try {
+        await signInWithEmailAndPassword(auth, $("emailInput").value.trim(), $("passwordInput").value);
+      } catch (err) {
+        $("loginError").textContent = err.message || "Sign-in failed.";
+      }
+    });
+
+    let isPreview = false;
+
+    $("previewModeBtn").onclick = () => {
+      isPreview = true;
+      $("loginCard").classList.add("hidden");
+      $("appView").classList.remove("hidden");
+      setSyncState("", "Preview (local only)");
+      $("signOutBtn").textContent = "Exit Preview";
+      render();
+    };
+
+    $("signOutBtn").onclick = () => {
+      if (isPreview) {
+        isPreview = false;
+        $("loginCard").classList.remove("hidden");
+        $("appView").classList.add("hidden");
+        $("signOutBtn").textContent = "Sign Out";
+        setSyncState("", "Locked");
+        return;
+      }
+      signOut(auth);
+    };
+    $("prevDayBtn").onclick = () => { currentDate = addDays(currentDate, -1); render(); };
+    $("nextDayBtn").onclick = () => { currentDate = addDays(currentDate, 1); render(); };
+    $("datePicker").onchange = (e) => { if (e.target.value) { currentDate = e.target.value; render(); } };
+    $("todayBtn").onclick = () => { currentDate = todayISO(); render(); };
+
+    $("editBtn").onclick = () => {
+      const info = getEffectiveShift(currentDate);
+      $("editDateText").textContent = formatLongDate(currentDate);
+      $("editStatus").value = info.status;
+      $("editLabel").value = info.shift;
+      $("editStart").value = info.start;
+      $("editEnd").value = info.end;
+      $("resetOverrideBtn").classList.toggle("hidden", !overrides[currentDate]);
+      $("editModal").classList.add("open");
+    };
+    $("closeEditBtn").onclick = () => $("editModal").classList.remove("open");
+
+    $("saveOverrideBtn").onclick = async () => {
+      const start = $("editStart").value;
+      const end = $("editEnd").value;
+      const overnight = Boolean(start && end && end < start && end !== "00:00");
+      const nextOverrides = { ...overrides };
+      nextOverrides[currentDate] = {
+        status: $("editStatus").value,
+        shift: $("editLabel").value.trim() || "Custom Shift",
+        start,
+        end,
+        overnight,
+        updatedAt: new Date().toISOString()
+      };
+      if (isPreview) {
+        overrides = nextOverrides;
+        render();
+      } else {
+        await setDoc(doc(db, "shiftSync", "overrides"), { days: nextOverrides }, { merge: true });
+      }
+      $("editModal").classList.remove("open");
+    };
+
+    $("resetOverrideBtn").onclick = async () => {
+      const nextOverrides = { ...overrides };
+      delete nextOverrides[currentDate];
+      if (isPreview) {
+        overrides = nextOverrides;
+        render();
+      } else {
+        await setDoc(doc(db, "shiftSync", "overrides"), { days: nextOverrides }, { merge: true });
+      }
+      $("editModal").classList.remove("open");
+    };
+
+    function parseUploadText(text) {
+      const trimmed = text.trim();
+      if (!trimmed) return null;
+      const parsed = {};
+      if (trimmed.startsWith("{")) {
+        const obj = JSON.parse(trimmed);
+        for (const [dt, val] of Object.entries(obj)) {
+          if (/^\d{4}-\d{2}-\d{2}$/.test(dt)) {
+            parsed[dt] = {
+              status: val.status || "W",
+              shift: val.shift || "Roster Shift",
+              start: val.start || val.start_time || "",
+              end: val.end || val.end_time || "",
+              overnight: Boolean(val.overnight)
+            };
+          }
+        }
+        return parsed;
+      }
+      const lines = trimmed.split(/\r?\n/).filter(Boolean);
+      for (const line of lines) {
+        const cols = line.split(",").map(c => c.trim());
+        if (cols[0].toLowerCase() === "date") continue;
+        const [dt, shift, start = "", end = "", status = "W"] = cols;
+        if (/^\d{4}-\d{2}-\d{2}$/.test(dt)) {
+          const overnight = Boolean(start && end && end < start && end !== "00:00");
+          parsed[dt] = { status: status || "W", shift: shift || "Roster Shift", start, end, overnight };
+        }
+      }
+      return parsed;
+    }
+
+    function refreshUploadPreview() {
+      const raw = $("rosterPaste").value;
+      try {
+        const parsed = parseUploadText(raw);
+        if (!parsed || !Object.keys(parsed).length) {
+          pendingUpload = null;
+          $("uploadPreview").textContent = "No valid rows found.";
+          $("applyUploadBtn").disabled = true;
+          return;
+        }
+        pendingUpload = parsed;
+        const dates = Object.keys(parsed);
+        const conflictCount = dates.filter(d => Boolean(overrides[d])).length;
+        $("uploadPreview").textContent =
+          `${dates.length} dates parsed. ${conflictCount} manual override(s) detected and will be kept.`;
+        $("applyUploadBtn").disabled = false;
+      } catch (err) {
+        pendingUpload = null;
+        $("uploadPreview").textContent = "Could not parse: " + err.message;
+        $("applyUploadBtn").disabled = true;
+      }
+    }
+
+    $("openUploadBtn").onclick = () => {
+      $("rosterPaste").value = "";
+      $("rosterFileInput").value = "";
+      pendingUpload = null;
+      $("uploadPreview").textContent = "No file parsed yet.";
+      $("applyUploadBtn").disabled = true;
+      $("uploadModal").classList.add("open");
+    };
+    $("closeUploadBtn").onclick = () => $("uploadModal").classList.remove("open");
+    $("rosterPaste").addEventListener("input", refreshUploadPreview);
+    $("rosterFileInput").addEventListener("change", async (e) => {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      $("rosterPaste").value = await file.text();
+      refreshUploadPreview();
+    });
+
+    $("applyUploadBtn").onclick = async () => {
+      if (!pendingUpload) return;
+      const merged = { ...rosterOverlay, ...pendingUpload };
+      if (isPreview) {
+        rosterOverlay = merged;
+        render();
+      } else {
+        await setDoc(doc(db, "shiftSync", "rosterOverlay"), {
+          days: merged,
+          updatedAt: new Date().toISOString()
+        }, { merge: true });
+      }
+      $("uploadModal").classList.remove("open");
+    };
+  </script>
+</body>
+</html>
