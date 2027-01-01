@@ -136,6 +136,99 @@
     }
     .hidden { display: none !important; }
     .small-note { font-size: 0.78rem; color: var(--muted); line-height: 1.45; }
+
+    /* Dynamic theme palettes */
+    .theme-day {
+      --theme-main: #f59e0b;
+      --theme-soft: rgba(245, 158, 11, 0.18);
+      --theme-border: rgba(245, 158, 11, 0.38);
+      --theme-text: #fbbf24;
+      --theme-glow: rgba(245, 158, 11, 0.12);
+    }
+    .theme-arvo {
+      --theme-main: #eab308;
+      --theme-soft: rgba(250, 204, 21, 0.20);
+      --theme-border: rgba(250, 204, 21, 0.42);
+      --theme-text: #fde047;
+      --theme-glow: rgba(250, 204, 21, 0.13);
+    }
+    .theme-night {
+      --theme-main: #c084fc;
+      --theme-soft: rgba(192, 132, 252, 0.20);
+      --theme-border: rgba(192, 132, 252, 0.40);
+      --theme-text: #d8b4fe;
+      --theme-glow: rgba(168, 85, 247, 0.14);
+    }
+    .theme-leave {
+      --theme-main: #22c55e;
+      --theme-soft: rgba(34, 197, 94, 0.18);
+      --theme-border: rgba(74, 222, 128, 0.38);
+      --theme-text: #86efac;
+      --theme-glow: rgba(22, 163, 74, 0.14);
+    }
+    .theme-training {
+      --theme-main: #14b8a6;
+      --theme-soft: rgba(20, 184, 166, 0.20);
+      --theme-border: rgba(45, 212, 191, 0.40);
+      --theme-text: #5eead4;
+      --theme-glow: rgba(13, 148, 136, 0.14);
+    }
+    .theme-rdo {
+      --theme-main: #22c55e;
+      --theme-soft: rgba(34, 197, 94, 0.18);
+      --theme-border: rgba(74, 222, 128, 0.38);
+      --theme-text: #86efac;
+      --theme-glow: rgba(22, 163, 74, 0.14);
+    }
+
+    #mainShiftCard {
+      border-color: var(--theme-border, var(--border));
+      background: radial-gradient(circle at top center, var(--theme-glow, transparent), transparent 72%), var(--card);
+      transition: background 0.3s ease, border-color 0.3s ease;
+    }
+    #mainShiftCard .badge {
+      background: var(--theme-soft, var(--working-bg));
+      color: var(--theme-text, var(--working));
+    }
+    #mainShiftCard .overnight-note {
+      color: var(--theme-text, var(--accent));
+    }
+    .d-dot.day { background: #f59e0b; }
+    .d-dot.arvo { background: #fde047; }
+    .d-dot.night { background: #c084fc; }
+    .d-dot.leave { background: #22c55e; }
+    .d-dot.training { background: #14b8a6; }
+    .d-dot.rdo { background: #22c55e; }
+
+    /* Overtime pulsating red light */
+    .overtime-banner {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      margin: 0 auto 10px;
+      padding: 6px 14px;
+      border-radius: 999px;
+      background: rgba(239, 68, 68, 0.18);
+      border: 1px solid rgba(248, 113, 113, 0.55);
+      color: #fca5a5;
+      font-size: 0.8rem;
+      font-weight: 800;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      animation: otPulse 1.8s ease-in-out infinite;
+    }
+    .ot-dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      background: #ef4444;
+      box-shadow: 0 0 10px rgba(239, 68, 68, 0.9);
+    }
+    @keyframes otPulse {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.45; transform: scale(0.98); }
+    }
+
   </style>
 </head>
 <body>
@@ -169,7 +262,7 @@
 
     <!-- APP VIEW -->
     <main id="appView" class="hidden">
-      <section class="card">
+      <section class="card theme-day" id="mainShiftCard">
         <div class="nav-row">
           <button type="button" id="prevDayBtn" aria-label="Previous day">←</button>
           <div class="date-label" id="dateLabel">—</div>
@@ -178,6 +271,7 @@
         </div>
 
         <div class="hero">
+          <div class="overtime-banner hidden" id="overtimeBanner"><span class="ot-dot"></span>OVERTIME</div><br class="hidden" id="otBreak"/>
           <div class="badge W" id="statusBadge">WORKING</div>
           <div class="shift-title" id="shiftTitle">—</div>
           <div class="shift-time" id="shiftTime"></div>
@@ -189,8 +283,12 @@
         </div>
 
         <div class="actions">
-          <button type="button" class="primary" id="editBtn">Change Shift / Times</button>
+          <button type="button" class="primary" id="editBtn">Add / Edit Shift</button>
           <button type="button" id="todayBtn">Jump to Today</button>
+        </div>
+        <div class="actions" style="margin-top:8px;">
+          <button type="button" class="danger" id="quickDeleteBtn">Delete Shift (Set RDO)</button>
+          <button type="button" class="ghost" id="quickAddAdhocBtn">+ Add Adhoc Shift</button>
         </div>
 
         <div class="strip" id="dayStrip"></div>
@@ -213,16 +311,19 @@
     <div class="modal">
       <h3>Edit Shift (<span id="editDateText"></span>)</h3>
       <div class="field">
-        <label for="editStatus">Availability</label>
-        <select id="editStatus">
-          <option value="W">Working</option>
-          <option value="O">Off (RDO)</option>
-          <option value="L">Leave</option>
+        <label for="editType">Shift Type</label>
+        <select id="editType">
+          <option value="day">Day Shift (yellow-orange)</option>
+          <option value="arvo">Arvo Shift (yellow)</option>
+          <option value="night">Night Shift (lilac)</option>
+          <option value="training">Training (blue-green)</option>
+          <option value="leave">Leave (green)</option>
+          <option value="rdo">Off (RDO - green)</option>
         </select>
       </div>
       <div class="field">
         <label for="editLabel">Shift Label</label>
-        <input type="text" id="editLabel" placeholder="e.g. Day Shift, Night Shift, RTW / Admin" />
+        <input type="text" id="editLabel" placeholder="e.g. Day Shift, Arvo Shift, Adhoc Cover" />
       </div>
       <div class="row-2">
         <div class="field">
@@ -234,11 +335,18 @@
           <input type="time" id="editEnd" />
         </div>
       </div>
+      <div class="field" style="display:flex;align-items:center;gap:10px;background:var(--bg);border:1px solid var(--border);border-radius:12px;padding:10px 12px;">
+        <input type="checkbox" id="editOvertime" style="width:20px;height:20px;margin:0;accent-color:#ef4444;" />
+        <label for="editOvertime" style="margin:0;color:var(--text);font-weight:600;cursor:pointer;">Mark as Overtime (flashing red alert)</label>
+      </div>
       <div class="actions">
         <button type="button" class="primary" id="saveOverrideBtn">Save &amp; Sync</button>
         <button type="button" id="closeEditBtn">Cancel</button>
       </div>
-      <button type="button" class="danger hidden" id="resetOverrideBtn" style="width:100%;margin-top:10px;">
+      <button type="button" class="danger" id="modalDeleteBtn" style="width:100%;margin-top:10px;">
+        Delete Shift (Set to RDO)
+      </button>
+      <button type="button" class="ghost hidden" id="resetOverrideBtn" style="width:100%;margin-top:8px;">
         Reset to Roster / Cycle
       </button>
     </div>
@@ -286,7 +394,7 @@
     };
 
     // Baked-in roster from jettShiftPlannerv1.xls (2026-11-30 to 2027-06-27)
-    const BAKED_ROSTER = {"2026-11-30":["W","Day Shift","07:00","19:00",0],"2026-12-01":["W","Day Shift","07:00","19:00",0],"2026-12-02":["W","Night Shift","19:00","07:00",1],"2026-12-03":["W","Night Shift","19:00","07:00",1],"2026-12-04":["O","Off (RDO)","","",0],"2026-12-05":["O","Off (RDO)","","",0],"2026-12-06":["W","Afternoon Shift","14:00","00:00",0],"2026-12-07":["O","Off (RDO)","","",0],"2026-12-08":["W","Day Shift","07:00","19:00",0],"2026-12-09":["W","Day Shift","07:00","19:00",0],"2026-12-10":["W","Night Shift","19:00","07:00",1],"2026-12-11":["W","Night Shift","19:00","07:00",1],"2026-12-12":["O","Off (RDO)","","",0],"2026-12-13":["O","Off (RDO)","","",0],"2026-12-14":["O","Off (RDO)","","",0],"2026-12-15":["W","Custom Shift","07:00","16:30",0],"2026-12-16":["L","Sick Leave","","",0],"2026-12-17":["L","Sick Leave","","",0],"2026-12-18":["W","Night Shift","20:30","07:00",1],"2026-12-19":["W","Night Shift","19:00","07:00",1],"2026-12-20":["O","Off (RDO)","","",0],"2026-12-21":["O","Off (RDO)","","",0],"2026-12-22":["O","Off (RDO)","","",0],"2026-12-23":["W","Custom Shift","07:00","15:00",0],"2026-12-24":["W","Custom Shift","07:00","18:00",0],"2026-12-25":["W","Day Shift","07:00","19:00",0],"2026-12-26":["W","Night Shift","19:00","07:00",1],"2026-12-27":["L","Sick Leave","","",0],"2026-12-28":["O","Off (RDO)","","",0],"2026-12-29":["O","Off (RDO)","","",0],"2026-12-30":["W","Custom Shift","07:00","13:00",0],"2026-12-31":["O","Off (RDO)","","",0],"2027-01-01":["W","Day Shift (08\u201320)","08:00","20:00",0],"2027-01-02":["W","Day Shift","07:00","19:00",0],"2027-01-03":["W","Night Shift","19:00","07:00",1],"2027-01-04":["W","Night Shift","19:00","07:00",1],"2027-01-05":["O","Off (RDO)","","",0],"2027-01-06":["W","Night Shift","19:00","07:00",1],"2027-01-07":["O","Off (RDO)","","",0],"2027-01-08":["W","Day Shift","07:00","19:00",0],"2027-01-09":["W","Day Shift","07:00","19:00",0],"2027-01-10":["W","Day Shift","07:00","19:00",0],"2027-01-11":["W","Night Shift","19:00","07:00",1],"2027-01-12":["W","Night Shift","19:00","07:00",1],"2027-01-13":["O","Off (RDO)","","",0],"2027-01-14":["O","Off (RDO)","","",0],"2027-01-15":["O","Off (RDO)","","",0],"2027-01-16":["W","Day Shift","07:00","19:00",0],"2027-01-17":["W","Day Shift (08\u201320)","08:00","20:00",0],"2027-01-18":["W","Day Shift (08\u201320)","08:00","20:00",0],"2027-01-19":["W","Night Shift","19:00","07:00",1],"2027-01-20":["W","Night Shift","19:00","07:00",1],"2027-01-21":["O","Off (RDO)","","",0],"2027-01-22":["O","Off (RDO)","","",0],"2027-01-23":["O","Off (RDO)","","",0],"2027-01-24":["O","Off (RDO)","","",0],"2027-01-25":["W","Day Shift (08\u201320)","08:00","20:00",0],"2027-01-26":["W","Day Shift (08\u201320)","08:00","20:00",0],"2027-01-27":["W","Night Shift","19:00","07:00",1],"2027-01-28":["W","Night Shift","19:00","07:00",1],"2027-01-29":["O","Off (RDO)","","",0],"2027-01-30":["O","Off (RDO)","","",0],"2027-01-31":["O","Off (RDO)","","",0],"2027-02-01":["O","Off (RDO)","","",0],"2027-02-02":["W","Day Shift","07:00","19:00",0],"2027-02-03":["W","Day Shift","07:00","19:00",0],"2027-02-04":["W","Night Shift","19:00","07:00",1],"2027-02-05":["W","Night Shift","19:00","07:00",1],"2027-02-06":["O","Off (RDO)","","",0],"2027-02-07":["O","Off (RDO)","","",0],"2027-02-08":["O","Off (RDO)","","",0],"2027-02-09":["O","Off (RDO)","","",0],"2027-02-10":["W","Day Shift","07:00","19:00",0],"2027-02-11":["W","Day Shift","07:00","19:00",0],"2027-02-12":["W","Late Shift","11:00","23:00",0],"2027-02-13":["W","Night Shift","19:00","07:00",1],"2027-02-14":["O","Off (RDO)","","",0],"2027-02-15":["O","Off (RDO)","","",0],"2027-02-16":["O","Off (RDO)","","",0],"2027-02-17":["O","Off (RDO)","","",0],"2027-02-18":["W","Day Shift","07:00","19:00",0],"2027-02-19":["W","Day Shift","07:00","19:00",0],"2027-02-20":["W","Night Shift","19:00","07:00",1],"2027-02-21":["W","Night Shift","19:00","07:00",1],"2027-02-22":["O","Off (RDO)","","",0],"2027-02-23":["O","Off (RDO)","","",0],"2027-02-24":["O","Off (RDO)","","",0],"2027-02-25":["O","Off (RDO)","","",0],"2027-02-26":["W","Day Shift","07:00","19:00",0],"2027-02-27":["W","Day Shift","07:00","19:00",0],"2027-02-28":["W","Late Shift","11:00","23:00",0],"2027-03-01":["W","Late Shift","11:00","23:00",0],"2027-03-02":["O","Off (RDO)","","",0],"2027-03-03":["O","Off (RDO)","","",0],"2027-03-04":["O","Off (RDO)","","",0],"2027-03-05":["O","Off (RDO)","","",0],"2027-03-06":["W","Day Shift","07:00","19:00",0],"2027-03-07":["W","Day Shift","07:00","19:00",0],"2027-03-08":["W","Night Shift","19:00","07:00",1],"2027-03-09":["W","Night Shift","19:00","07:00",1],"2027-03-10":["O","Off (RDO)","","",0],"2027-03-11":["O","Off (RDO)","","",0],"2027-03-12":["O","Off (RDO)","","",0],"2027-03-13":["O","Off (RDO)","","",0],"2027-03-14":["W","Day Shift","07:00","19:00",0],"2027-03-15":["W","Day Shift","07:00","19:00",0],"2027-03-16":["W","Night Shift","19:00","07:00",1],"2027-03-17":["W","Night Shift","19:00","07:00",1],"2027-03-18":["O","Off (RDO)","","",0],"2027-03-19":["O","Off (RDO)","","",0],"2027-03-20":["O","Off (RDO)","","",0],"2027-03-21":["O","Off (RDO)","","",0],"2027-03-22":["W","Day Shift (08\u201320)","08:00","20:00",0],"2027-03-23":["W","Day Shift","07:00","19:00",0],"2027-03-24":["W","Night Shift","19:00","07:00",1],"2027-03-25":["W","Night Shift","19:00","07:00",1],"2027-03-26":["O","Off (RDO)","","",0],"2027-03-27":["O","Off (RDO)","","",0],"2027-03-28":["O","Off (RDO)","","",0],"2027-03-29":["O","Off (RDO)","","",0],"2027-03-30":["W","Day Shift (08\u201320)","08:00","20:00",0],"2027-03-31":["W","Day Shift (08\u201320)","08:00","20:00",0],"2027-04-01":["W","Night Shift","19:00","07:00",1],"2027-04-02":["W","Night Shift","19:00","07:00",1],"2027-04-03":["O","Off (RDO)","","",0],"2027-04-04":["O","Off (RDO)","","",0],"2027-04-05":["O","Off (RDO)","","",0],"2027-04-06":["O","Off (RDO)","","",0],"2027-04-07":["W","Day Shift","07:00","19:00",0],"2027-04-08":["W","Day Shift","07:00","19:00",0],"2027-04-09":["W","Night Shift","19:00","07:00",1],"2027-04-10":["W","Night Shift","19:00","07:00",1],"2027-04-11":["O","Off (RDO)","","",0],"2027-04-12":["O","Off (RDO)","","",0],"2027-04-13":["O","Off (RDO)","","",0],"2027-04-14":["O","Off (RDO)","","",0],"2027-04-15":["W","Day Shift","07:00","19:00",0],"2027-04-16":["W","Day Shift","07:00","19:00",0],"2027-04-17":["W","Night Shift","19:00","07:00",1],"2027-04-18":["W","Night Shift","19:00","07:00",1],"2027-04-19":["O","Off (RDO)","","",0],"2027-04-20":["O","Off (RDO)","","",0],"2027-04-21":["O","Off (RDO)","","",0],"2027-04-22":["O","Off (RDO)","","",0],"2027-04-23":["W","0700 1900","","",0],"2027-04-24":["W","Day Shift","07:00","19:00",0],"2027-04-25":["W","Night Shift","19:00","07:00",1],"2027-04-26":["W","Night Shift","19:00","07:00",1],"2027-04-27":["O","Off (RDO)","","",0],"2027-04-28":["O","Off (RDO)","","",0],"2027-04-29":["O","Off (RDO)","","",0],"2027-04-30":["O","Off (RDO)","","",0],"2027-05-01":["W","0700 1900","","",0],"2027-05-02":["W","0700 1900","","",0],"2027-05-03":["W","Night Shift","19:00","07:00",1],"2027-05-04":["W","Night Shift","19:00","07:00",1],"2027-05-05":["O","Off (RDO)","","",0],"2027-05-06":["O","Off (RDO)","","",0],"2027-05-07":["O","Off (RDO)","","",0],"2027-05-08":["O","Off (RDO)","","",0],"2027-05-09":["W","Day Shift","07:00","19:00",0],"2027-05-10":["W","Day Shift","07:00","19:00",0],"2027-05-11":["W","Night Shift","19:00","07:00",1],"2027-05-12":["W","Night Shift","19:00","07:00",1],"2027-05-13":["O","Off (RDO)","","",0],"2027-05-14":["O","Off (RDO)","","",0],"2027-05-15":["O","Off (RDO)","","",0],"2027-05-16":["O","Off (RDO)","","",0],"2027-05-17":["L","Annual Leave","","",0],"2027-05-18":["L","Annual Leave","","",0],"2027-05-19":["L","Annual Leave","","",0],"2027-05-20":["L","Annual Leave","","",0],"2027-05-21":["L","Annual Leave","","",0],"2027-05-22":["L","Leave (AL RDO)","","",0],"2027-05-23":["L","Leave (AL RDO)","","",0],"2027-05-24":["L","Annual Leave","","",0],"2027-05-25":["L","Annual Leave","","",0],"2027-05-26":["L","Annual Leave","","",0],"2027-05-27":["L","Annual Leave","","",0],"2027-05-28":["L","Annual Leave","","",0],"2027-05-29":["L","Leave (AL RDO)","","",0],"2027-05-30":["L","Leave (AL RDO)","","",0],"2027-05-31":["L","Annual Leave","","",0],"2027-06-01":["L","Annual Leave","","",0],"2027-06-02":["L","Annual Leave","","",0],"2027-06-03":["L","Annual Leave","","",0],"2027-06-04":["L","Annual Leave","","",0],"2027-06-05":["L","Leave (AL RDO)","","",0],"2027-06-06":["L","Leave (AL RDO)","","",0],"2027-06-07":["L","Annual Leave","","",0],"2027-06-08":["L","Annual Leave","","",0],"2027-06-09":["L","Annual Leave","","",0],"2027-06-10":["L","Annual Leave","","",0],"2027-06-11":["L","Annual Leave","","",0],"2027-06-12":["L","Leave (AL RDO)","","",0],"2027-06-13":["L","Leave (AL RDO)","","",0],"2027-06-14":["W","RTW / Admin","08:00","16:00",0],"2027-06-15":["W","RTW / Admin","08:00","16:00",0],"2027-06-16":["W","RTW / Admin","08:00","16:00",0],"2027-06-17":["W","RTW / Admin","08:00","16:00",0],"2027-06-18":["W","RTW / Admin","08:00","16:00",0],"2027-06-19":["O","Off (RDO)","","",0],"2027-06-20":["O","Off (RDO)","","",0],"2027-06-21":["W","RTW / Admin","08:00","16:00",0],"2027-06-22":["W","RTW / Admin","08:00","16:00",0],"2027-06-23":["W","RTW / Admin","08:00","16:00",0],"2027-06-24":["W","RTW / Admin","08:00","16:00",0],"2027-06-25":["W","RTW / Admin","08:00","16:00",0],"2027-06-26":["O","Off (RDO)","","",0],"2027-06-27":["O","Off (RDO)","","",0]};
+    const BAKED_ROSTER = {"2026-11-30":["W","Day Shift","07:00","19:00",0],"2026-12-01":["W","Day Shift","07:00","19:00",0],"2026-12-02":["W","Night Shift","19:00","07:00",1],"2026-12-03":["W","Night Shift","19:00","07:00",1],"2026-12-04":["O","Off (RDO)","","",0],"2026-12-05":["O","Off (RDO)","","",0],"2026-12-06":["W","Arvo Shift","14:00","00:00",0],"2026-12-07":["O","Off (RDO)","","",0],"2026-12-08":["W","Day Shift","07:00","19:00",0],"2026-12-09":["W","Day Shift","07:00","19:00",0],"2026-12-10":["W","Night Shift","19:00","07:00",1],"2026-12-11":["W","Night Shift","19:00","07:00",1],"2026-12-12":["O","Off (RDO)","","",0],"2026-12-13":["O","Off (RDO)","","",0],"2026-12-14":["O","Off (RDO)","","",0],"2026-12-15":["W","Custom Shift","07:00","16:30",0],"2026-12-16":["L","Sick Leave","","",0],"2026-12-17":["L","Sick Leave","","",0],"2026-12-18":["W","Night Shift","20:30","07:00",1],"2026-12-19":["W","Night Shift","19:00","07:00",1],"2026-12-20":["O","Off (RDO)","","",0],"2026-12-21":["O","Off (RDO)","","",0],"2026-12-22":["O","Off (RDO)","","",0],"2026-12-23":["W","Custom Shift","07:00","15:00",0],"2026-12-24":["W","Custom Shift","07:00","18:00",0],"2026-12-25":["W","Day Shift","07:00","19:00",0],"2026-12-26":["W","Night Shift","19:00","07:00",1],"2026-12-27":["L","Sick Leave","","",0],"2026-12-28":["O","Off (RDO)","","",0],"2026-12-29":["O","Off (RDO)","","",0],"2026-12-30":["W","Custom Shift","07:00","13:00",0],"2026-12-31":["O","Off (RDO)","","",0],"2027-01-01":["W","Day Shift","08:00","20:00",0],"2027-01-02":["W","Day Shift","07:00","19:00",0],"2027-01-03":["W","Night Shift","19:00","07:00",1],"2027-01-04":["W","Night Shift","19:00","07:00",1],"2027-01-05":["O","Off (RDO)","","",0],"2027-01-06":["W","Night Shift","19:00","07:00",1],"2027-01-07":["O","Off (RDO)","","",0],"2027-01-08":["W","Day Shift","07:00","19:00",0],"2027-01-09":["W","Day Shift","07:00","19:00",0],"2027-01-10":["W","Day Shift","07:00","19:00",0],"2027-01-11":["W","Night Shift","19:00","07:00",1],"2027-01-12":["W","Night Shift","19:00","07:00",1],"2027-01-13":["O","Off (RDO)","","",0],"2027-01-14":["O","Off (RDO)","","",0],"2027-01-15":["O","Off (RDO)","","",0],"2027-01-16":["W","Day Shift","07:00","19:00",0],"2027-01-17":["W","Day Shift","08:00","20:00",0],"2027-01-18":["W","Day Shift","08:00","20:00",0],"2027-01-19":["W","Night Shift","19:00","07:00",1],"2027-01-20":["W","Night Shift","19:00","07:00",1],"2027-01-21":["O","Off (RDO)","","",0],"2027-01-22":["O","Off (RDO)","","",0],"2027-01-23":["O","Off (RDO)","","",0],"2027-01-24":["O","Off (RDO)","","",0],"2027-01-25":["W","Day Shift","08:00","20:00",0],"2027-01-26":["W","Day Shift","08:00","20:00",0],"2027-01-27":["W","Night Shift","19:00","07:00",1],"2027-01-28":["W","Night Shift","19:00","07:00",1],"2027-01-29":["O","Off (RDO)","","",0],"2027-01-30":["O","Off (RDO)","","",0],"2027-01-31":["O","Off (RDO)","","",0],"2027-02-01":["O","Off (RDO)","","",0],"2027-02-02":["W","Day Shift","07:00","19:00",0],"2027-02-03":["W","Day Shift","07:00","19:00",0],"2027-02-04":["W","Night Shift","19:00","07:00",1],"2027-02-05":["W","Night Shift","19:00","07:00",1],"2027-02-06":["O","Off (RDO)","","",0],"2027-02-07":["O","Off (RDO)","","",0],"2027-02-08":["O","Off (RDO)","","",0],"2027-02-09":["O","Off (RDO)","","",0],"2027-02-10":["W","Day Shift","07:00","19:00",0],"2027-02-11":["W","Day Shift","07:00","19:00",0],"2027-02-12":["W","Arvo Shift","11:00","23:00",0],"2027-02-13":["W","Night Shift","19:00","07:00",1],"2027-02-14":["O","Off (RDO)","","",0],"2027-02-15":["O","Off (RDO)","","",0],"2027-02-16":["O","Off (RDO)","","",0],"2027-02-17":["O","Off (RDO)","","",0],"2027-02-18":["W","Day Shift","07:00","19:00",0],"2027-02-19":["W","Day Shift","07:00","19:00",0],"2027-02-20":["W","Night Shift","19:00","07:00",1],"2027-02-21":["W","Night Shift","19:00","07:00",1],"2027-02-22":["O","Off (RDO)","","",0],"2027-02-23":["O","Off (RDO)","","",0],"2027-02-24":["O","Off (RDO)","","",0],"2027-02-25":["O","Off (RDO)","","",0],"2027-02-26":["W","Day Shift","07:00","19:00",0],"2027-02-27":["W","Day Shift","07:00","19:00",0],"2027-02-28":["W","Arvo Shift","11:00","23:00",0],"2027-03-01":["W","Arvo Shift","11:00","23:00",0],"2027-03-02":["O","Off (RDO)","","",0],"2027-03-03":["O","Off (RDO)","","",0],"2027-03-04":["O","Off (RDO)","","",0],"2027-03-05":["O","Off (RDO)","","",0],"2027-03-06":["W","Day Shift","07:00","19:00",0],"2027-03-07":["W","Day Shift","07:00","19:00",0],"2027-03-08":["W","Night Shift","19:00","07:00",1],"2027-03-09":["W","Night Shift","19:00","07:00",1],"2027-03-10":["O","Off (RDO)","","",0],"2027-03-11":["O","Off (RDO)","","",0],"2027-03-12":["O","Off (RDO)","","",0],"2027-03-13":["O","Off (RDO)","","",0],"2027-03-14":["W","Day Shift","07:00","19:00",0],"2027-03-15":["W","Day Shift","07:00","19:00",0],"2027-03-16":["W","Night Shift","19:00","07:00",1],"2027-03-17":["W","Night Shift","19:00","07:00",1],"2027-03-18":["O","Off (RDO)","","",0],"2027-03-19":["O","Off (RDO)","","",0],"2027-03-20":["O","Off (RDO)","","",0],"2027-03-21":["O","Off (RDO)","","",0],"2027-03-22":["W","Day Shift","08:00","20:00",0],"2027-03-23":["W","Day Shift","07:00","19:00",0],"2027-03-24":["W","Night Shift","19:00","07:00",1],"2027-03-25":["W","Night Shift","19:00","07:00",1],"2027-03-26":["O","Off (RDO)","","",0],"2027-03-27":["O","Off (RDO)","","",0],"2027-03-28":["O","Off (RDO)","","",0],"2027-03-29":["O","Off (RDO)","","",0],"2027-03-30":["W","Day Shift","08:00","20:00",0],"2027-03-31":["W","Day Shift","08:00","20:00",0],"2027-04-01":["W","Night Shift","19:00","07:00",1],"2027-04-02":["W","Night Shift","19:00","07:00",1],"2027-04-03":["O","Off (RDO)","","",0],"2027-04-04":["O","Off (RDO)","","",0],"2027-04-05":["O","Off (RDO)","","",0],"2027-04-06":["O","Off (RDO)","","",0],"2027-04-07":["W","Day Shift","07:00","19:00",0],"2027-04-08":["W","Day Shift","07:00","19:00",0],"2027-04-09":["W","Night Shift","19:00","07:00",1],"2027-04-10":["W","Night Shift","19:00","07:00",1],"2027-04-11":["O","Off (RDO)","","",0],"2027-04-12":["O","Off (RDO)","","",0],"2027-04-13":["O","Off (RDO)","","",0],"2027-04-14":["O","Off (RDO)","","",0],"2027-04-15":["W","Day Shift","07:00","19:00",0],"2027-04-16":["W","Day Shift","07:00","19:00",0],"2027-04-17":["W","Night Shift","19:00","07:00",1],"2027-04-18":["W","Night Shift","19:00","07:00",1],"2027-04-19":["O","Off (RDO)","","",0],"2027-04-20":["O","Off (RDO)","","",0],"2027-04-21":["O","Off (RDO)","","",0],"2027-04-22":["O","Off (RDO)","","",0],"2027-04-23":["W","Day Shift","07:00","19:00",0],"2027-04-24":["W","Day Shift","07:00","19:00",0],"2027-04-25":["W","Night Shift","19:00","07:00",1],"2027-04-26":["W","Night Shift","19:00","07:00",1],"2027-04-27":["O","Off (RDO)","","",0],"2027-04-28":["O","Off (RDO)","","",0],"2027-04-29":["O","Off (RDO)","","",0],"2027-04-30":["O","Off (RDO)","","",0],"2027-05-01":["W","Day Shift","07:00","19:00",0],"2027-05-02":["W","Day Shift","07:00","19:00",0],"2027-05-03":["W","Night Shift","19:00","07:00",1],"2027-05-04":["W","Night Shift","19:00","07:00",1],"2027-05-05":["O","Off (RDO)","","",0],"2027-05-06":["O","Off (RDO)","","",0],"2027-05-07":["O","Off (RDO)","","",0],"2027-05-08":["O","Off (RDO)","","",0],"2027-05-09":["W","Day Shift","07:00","19:00",0],"2027-05-10":["W","Day Shift","07:00","19:00",0],"2027-05-11":["W","Night Shift","19:00","07:00",1],"2027-05-12":["W","Night Shift","19:00","07:00",1],"2027-05-13":["O","Off (RDO)","","",0],"2027-05-14":["O","Off (RDO)","","",0],"2027-05-15":["O","Off (RDO)","","",0],"2027-05-16":["O","Off (RDO)","","",0],"2027-05-17":["L","Annual Leave","","",0],"2027-05-18":["L","Annual Leave","","",0],"2027-05-19":["L","Annual Leave","","",0],"2027-05-20":["L","Annual Leave","","",0],"2027-05-21":["L","Annual Leave","","",0],"2027-05-22":["L","Leave (AL RDO)","","",0],"2027-05-23":["L","Leave (AL RDO)","","",0],"2027-05-24":["L","Annual Leave","","",0],"2027-05-25":["L","Annual Leave","","",0],"2027-05-26":["L","Annual Leave","","",0],"2027-05-27":["L","Annual Leave","","",0],"2027-05-28":["L","Annual Leave","","",0],"2027-05-29":["L","Leave (AL RDO)","","",0],"2027-05-30":["L","Leave (AL RDO)","","",0],"2027-05-31":["L","Annual Leave","","",0],"2027-06-01":["L","Annual Leave","","",0],"2027-06-02":["L","Annual Leave","","",0],"2027-06-03":["L","Annual Leave","","",0],"2027-06-04":["L","Annual Leave","","",0],"2027-06-05":["L","Leave (AL RDO)","","",0],"2027-06-06":["L","Leave (AL RDO)","","",0],"2027-06-07":["L","Annual Leave","","",0],"2027-06-08":["L","Annual Leave","","",0],"2027-06-09":["L","Annual Leave","","",0],"2027-06-10":["L","Annual Leave","","",0],"2027-06-11":["L","Annual Leave","","",0],"2027-06-12":["L","Leave (AL RDO)","","",0],"2027-06-13":["L","Leave (AL RDO)","","",0],"2027-06-14":["W","RTW / Admin","08:00","16:00",0],"2027-06-15":["W","RTW / Admin","08:00","16:00",0],"2027-06-16":["W","RTW / Admin","08:00","16:00",0],"2027-06-17":["W","RTW / Admin","08:00","16:00",0],"2027-06-18":["W","RTW / Admin","08:00","16:00",0],"2027-06-19":["O","Off (RDO)","","",0],"2027-06-20":["O","Off (RDO)","","",0],"2027-06-21":["W","RTW / Admin","08:00","16:00",0],"2027-06-22":["W","RTW / Admin","08:00","16:00",0],"2027-06-23":["W","RTW / Admin","08:00","16:00",0],"2027-06-24":["W","RTW / Admin","08:00","16:00",0],"2027-06-25":["W","RTW / Admin","08:00","16:00",0],"2027-06-26":["O","Off (RDO)","","",0],"2027-06-27":["O","Off (RDO)","","",0]};
 
     const app = initializeApp(firebaseConfig);
     const auth = getAuth(app);
@@ -368,6 +476,8 @@
           start: o.start ?? "",
           end: o.end ?? "",
           overnight: Boolean(o.overnight),
+          shiftType: o.shiftType || "",
+          overtime: typeof o.overtime === "boolean" ? o.overtime : undefined,
           source: base.source,
           isOverride: true
         };
@@ -375,14 +485,60 @@
       return { ...base, isOverride: false };
     }
 
+    function getBaseShift(iso) {
+      if (BAKED_ROSTER[iso]) {
+        const [sc, shift, start, end, ov] = BAKED_ROSTER[iso];
+        return { status: sc, shift, start, end, overnight: Boolean(ov), source: "Roster v1" };
+      }
+      return fallbackCycleShift(iso);
+    }
+
+    function getThemeKey(info) {
+      if (info.shiftType && ["day","arvo","night","training","leave","rdo"].includes(info.shiftType)) {
+        return info.shiftType;
+      }
+      const label = (info.shift || "").toLowerCase();
+      if (info.status === "T" || label.includes("training")) return "training";
+      if (info.status === "L" || label.includes("leave") || label.includes("annual") || label.includes("sick")) return "leave";
+      if (info.status === "O" || label.includes("rdo") || label.includes("off")) return "rdo";
+      // Working shifts by time or label
+      if (label.includes("night") || info.start === "19:00" || info.start === "20:30") return "night";
+      if (label.includes("arvo") || label.includes("afternoon") || label.includes("late") || ["11:00","12:00","13:00","14:00"].includes(info.start)) return "arvo";
+      return "day";
+    }
+
+    function isOvertimeDay(iso, effectiveInfo) {
+      if (typeof effectiveInfo.overtime === "boolean") {
+        return effectiveInfo.overtime;
+      }
+      const base = getBaseShift(iso);
+      const baseIsRDO = base.status === "O";
+      const nowWorking = effectiveInfo.status === "W" || effectiveInfo.status === "T";
+      return baseIsRDO && nowWorking;
+    }
+
     function render() {
       const info = getEffectiveShift(currentDate);
+      const theme = getThemeKey(info);
+      const overtime = isOvertimeDay(currentDate, info);
+
       $("dateLabel").textContent = formatLongDate(currentDate);
       $("datePicker").value = currentDate;
 
+      const card = $("mainShiftCard");
+      card.className = `card theme-${theme}`;
+
+      $("overtimeBanner").classList.toggle("hidden", !overtime);
+      $("otBreak").classList.toggle("hidden", !overtime);
+
       const badge = $("statusBadge");
-      badge.className = `badge ${info.status}`;
-      badge.textContent = info.status === "W" ? "WORKING" : info.status === "O" ? "OFF (RDO)" : "LEAVE";
+      badge.className = "badge";
+      if (theme === "leave") badge.textContent = "🌿 LEAVE";
+      else if (theme === "training") badge.textContent = "TRAINING";
+      else if (theme === "rdo") badge.textContent = "🌿 OFF (RDO)";
+      else if (theme === "night") badge.textContent = "NIGHT SHIFT";
+      else if (theme === "arvo") badge.textContent = "ARVO SHIFT";
+      else badge.textContent = "DAY SHIFT";
 
       $("shiftTitle").textContent = info.shift;
       $("shiftTime").textContent = (info.start && info.end) ? `${info.start} – ${info.end}` : "No shift hours";
@@ -403,13 +559,14 @@
       for (let offset = -2; offset <= 2; offset++) {
         const d = addDays(currentDate, offset);
         const s = getEffectiveShift(d);
+        const tk = getThemeKey(s);
         const dt = parseISO(d);
         const tile = document.createElement("div");
         tile.className = `day-tile ${offset === 0 ? "active" : ""}`;
         tile.innerHTML = `
           <div class="d-name">${dt.toLocaleDateString("en-AU", { weekday: "short", timeZone: "UTC" })}</div>
           <div class="d-num">${dt.getUTCDate()} ${dt.toLocaleDateString("en-AU", { month: "short", timeZone: "UTC" })}</div>
-          <div class="d-dot ${s.status}"></div>
+          <div class="d-dot ${tk}"></div>
         `;
         tile.onclick = () => { currentDate = d; render(); };
         strip.appendChild(tile);
@@ -485,29 +642,91 @@
     $("datePicker").onchange = (e) => { if (e.target.value) { currentDate = e.target.value; render(); } };
     $("todayBtn").onclick = () => { currentDate = todayISO(); render(); };
 
-    $("editBtn").onclick = () => {
+    const TYPE_DEFAULTS = {
+      day:      { status: "W", label: "Day Shift",    start: "07:00", end: "19:00" },
+      arvo:     { status: "W", label: "Arvo Shift",   start: "11:00", end: "23:00" },
+      night:    { status: "W", label: "Night Shift",  start: "19:00", end: "07:00" },
+      training: { status: "T", label: "Training",     start: "08:00", end: "16:00" },
+      leave:    { status: "L", label: "Annual Leave", start: "",      end: "" },
+      rdo:      { status: "O", label: "Off (RDO)",    start: "",      end: "" }
+    };
+
+    function openEditModal(presetAdhoc = false) {
       const info = getEffectiveShift(currentDate);
+      const currentTheme = getThemeKey(info);
       $("editDateText").textContent = formatLongDate(currentDate);
-      $("editStatus").value = info.status;
-      $("editLabel").value = info.shift;
-      $("editStart").value = info.start;
-      $("editEnd").value = info.end;
+
+      if (presetAdhoc) {
+        $("editType").value = "day";
+        $("editLabel").value = "Adhoc Day Shift";
+        $("editStart").value = "07:00";
+        $("editEnd").value = "19:00";
+        $("editOvertime").checked = getBaseShift(currentDate).status === "O";
+      } else {
+        $("editType").value = currentTheme;
+        $("editLabel").value = info.shift;
+        $("editStart").value = info.start;
+        $("editEnd").value = info.end;
+        $("editOvertime").checked = isOvertimeDay(currentDate, info);
+      }
       $("resetOverrideBtn").classList.toggle("hidden", !overrides[currentDate]);
       $("editModal").classList.add("open");
-    };
+    }
+
+    $("editType").addEventListener("change", (e) => {
+      const d = TYPE_DEFAULTS[e.target.value];
+      if (!d) return;
+      $("editLabel").value = d.label;
+      $("editStart").value = d.start;
+      $("editEnd").value = d.end;
+      if (e.target.value === "rdo" || e.target.value === "leave") {
+        $("editOvertime").checked = false;
+      }
+    });
+
+    async function setDayAsRDO() {
+      const nextOverrides = { ...overrides };
+      nextOverrides[currentDate] = {
+        status: "O",
+        shift: "Off (RDO)",
+        shiftType: "rdo",
+        start: "",
+        end: "",
+        overnight: false,
+        overtime: false,
+        updatedAt: new Date().toISOString()
+      };
+      if (isPreview) {
+        overrides = nextOverrides;
+        render();
+      } else {
+        await setDoc(doc(db, "shiftSync", "overrides"), { days: nextOverrides }, { merge: true });
+      }
+      $("editModal").classList.remove("open");
+    }
+
+    $("editBtn").onclick = () => openEditModal(false);
+    $("quickAddAdhocBtn").onclick = () => openEditModal(true);
+    $("quickDeleteBtn").onclick = () => setDayAsRDO();
+    $("modalDeleteBtn").onclick = () => setDayAsRDO();
     $("closeEditBtn").onclick = () => $("editModal").classList.remove("open");
 
     $("saveOverrideBtn").onclick = async () => {
+      const shiftType = $("editType").value;
+      const def = TYPE_DEFAULTS[shiftType] || TYPE_DEFAULTS.day;
       const start = $("editStart").value;
       const end = $("editEnd").value;
       const overnight = Boolean(start && end && end < start && end !== "00:00");
+      const overtime = $("editOvertime").checked;
       const nextOverrides = { ...overrides };
       nextOverrides[currentDate] = {
-        status: $("editStatus").value,
-        shift: $("editLabel").value.trim() || "Custom Shift",
+        status: def.status,
+        shiftType,
+        shift: $("editLabel").value.trim() || def.label,
         start,
         end,
         overnight,
+        overtime,
         updatedAt: new Date().toISOString()
       };
       if (isPreview) {
