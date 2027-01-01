@@ -8,6 +8,8 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="Shift Sync" />
   <title>Shift Sync</title>
+  <link rel="apple-touch-icon" href="icon.png" />
+  <link rel="icon" type="image/png" href="icon.png" />
   <style>
     :root {
       --bg: #0b1020;
@@ -255,7 +257,6 @@
           <input type="password" id="passwordInput" autocomplete="current-password" required />
         </div>
         <button type="submit" class="primary" style="width:100%;">Unlock Schedule</button>
-        <button type="button" id="previewModeBtn" class="ghost" style="width:100%;margin-top:8px;">Preview UI (Demo Mode)</button>
         <p id="loginError" class="small-note" style="color:var(--danger);margin-top:10px;"></p>
       </form>
     </section>
@@ -611,26 +612,7 @@
       }
     });
 
-    let isPreview = false;
-
-    $("previewModeBtn").onclick = () => {
-      isPreview = true;
-      $("loginCard").classList.add("hidden");
-      $("appView").classList.remove("hidden");
-      setSyncState("", "Preview (local only)");
-      $("signOutBtn").textContent = "Exit Preview";
-      render();
-    };
-
     $("signOutBtn").onclick = () => {
-      if (isPreview) {
-        isPreview = false;
-        $("loginCard").classList.remove("hidden");
-        $("appView").classList.add("hidden");
-        $("signOutBtn").textContent = "Sign Out";
-        setSyncState("", "Locked");
-        return;
-      }
       signOut(auth);
     };
     $("prevDayBtn").onclick = () => { currentDate = addDays(currentDate, -1); render(); };
@@ -693,12 +675,7 @@
         overtime: false,
         updatedAt: new Date().toISOString()
       };
-      if (isPreview) {
-        overrides = nextOverrides;
-        render();
-      } else {
-        await setDoc(doc(db, "shiftSync", "overrides"), { days: nextOverrides }, { merge: true });
-      }
+      await setDoc(doc(db, "shiftSync", "overrides"), { days: nextOverrides }, { merge: true });
       $("editModal").classList.remove("open");
     }
 
@@ -737,24 +714,14 @@
         ...(typeof overtimeVal === "boolean" ? { overtime: overtimeVal } : {}),
         updatedAt: new Date().toISOString()
       };
-      if (isPreview) {
-        overrides = nextOverrides;
-        render();
-      } else {
-        await setDoc(doc(db, "shiftSync", "overrides"), { days: nextOverrides }, { merge: true });
-      }
+      await setDoc(doc(db, "shiftSync", "overrides"), { days: nextOverrides }, { merge: true });
       $("editModal").classList.remove("open");
     };
 
     $("resetOverrideBtn").onclick = async () => {
       const nextOverrides = { ...overrides };
       delete nextOverrides[currentDate];
-      if (isPreview) {
-        overrides = nextOverrides;
-        render();
-      } else {
-        await setDoc(doc(db, "shiftSync", "overrides"), { days: nextOverrides }, { merge: true });
-      }
+      await setDoc(doc(db, "shiftSync", "overrides"), { days: nextOverrides }, { merge: true });
       $("editModal").classList.remove("open");
     };
 
@@ -833,15 +800,10 @@
     $("applyUploadBtn").onclick = async () => {
       if (!pendingUpload) return;
       const merged = { ...rosterOverlay, ...pendingUpload };
-      if (isPreview) {
-        rosterOverlay = merged;
-        render();
-      } else {
-        await setDoc(doc(db, "shiftSync", "rosterOverlay"), {
-          days: merged,
-          updatedAt: new Date().toISOString()
-        }, { merge: true });
-      }
+      await setDoc(doc(db, "shiftSync", "rosterOverlay"), {
+        days: merged,
+        updatedAt: new Date().toISOString()
+      }, { merge: true });
       $("uploadModal").classList.remove("open");
     };
   </script>
