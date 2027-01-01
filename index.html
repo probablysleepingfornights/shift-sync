@@ -657,7 +657,8 @@
         $("editLabel").value = "Adhoc Day Shift";
         $("editStart").value = "07:00";
         $("editEnd").value = "19:00";
-        $("editOvertime").checked = getBaseShift(currentDate).status === "O";
+        const exp = getBaseShift(currentDate);
+        $("editOvertime").checked = Boolean(exp.expectedRDO) || exp.status === "O";
       } else {
         $("editType").value = currentTheme;
         $("editLabel").value = info.shift;
@@ -713,7 +714,18 @@
       const start = $("editStart").value;
       const end = $("editEnd").value;
       const overnight = Boolean(start && end && end < start && end !== "00:00");
-      const overtime = $("editOvertime").checked;
+      const isOffOrLeave = shiftType === "rdo" || shiftType === "leave";
+      const expected = getBaseShift(currentDate);
+      const cycleExpectsRDO = Boolean(expected.expectedRDO) || expected.status === "O";
+      const checkedOT = $("editOvertime").checked;
+      // Only store an explicit boolean override if it differs from automatic RDO-based detection
+      // (or force false on RDO/Leave). Otherwise leave undefined so auto-detection stays live.
+      let overtimeVal;
+      if (isOffOrLeave) {
+        overtimeVal = false;
+      } else if (checkedOT !== cycleExpectsRDO) {
+        overtimeVal = checkedOT;
+      }
       const nextOverrides = { ...overrides };
       nextOverrides[currentDate] = {
         status: def.status,
@@ -722,7 +734,7 @@
         start,
         end,
         overnight,
-        overtime,
+        ...(typeof overtimeVal === "boolean" ? { overtime: overtimeVal } : {}),
         updatedAt: new Date().toISOString()
       };
       if (isPreview) {
