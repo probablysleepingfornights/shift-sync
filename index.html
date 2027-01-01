@@ -442,18 +442,18 @@
       const pos = ((diffDays % 210) + 210) % 210;
       if (pos < 168) {
         const rPos = pos % 8;
-        if (rPos === 0 || rPos === 1) return { status: "W", shift: "Day Shift", start: "07:00", end: "19:00", overnight: false, source: "Cycle" };
-        if (rPos === 2 || rPos === 3) return { status: "W", shift: "Night Shift", start: "19:00", end: "07:00", overnight: true, source: "Cycle" };
-        return { status: "O", shift: "Off (RDO)", start: "", end: "", overnight: false, source: "Cycle" };
+        if (rPos === 0 || rPos === 1) return { status: "W", shift: "Day Shift", start: "07:00", end: "19:00", overnight: false, expectedRDO: false, source: "Cycle" };
+        if (rPos === 2 || rPos === 3) return { status: "W", shift: "Night Shift", start: "19:00", end: "07:00", overnight: true, expectedRDO: false, source: "Cycle" };
+        return { status: "O", shift: "Off (RDO)", start: "", end: "", overnight: false, expectedRDO: true, source: "Cycle" };
       }
       if (pos < 196) {
-        return { status: "L", shift: "Annual Leave", start: "", end: "", overnight: false, source: "Cycle" };
+        return { status: "L", shift: "Annual Leave", start: "", end: "", overnight: false, expectedRDO: false, source: "Cycle" };
       }
       const dow = parseISO(iso).getUTCDay();
       if (dow >= 1 && dow <= 4) {
-        return { status: "W", shift: "RTW / Admin", start: "08:00", end: "16:00", overnight: false, source: "Cycle" };
+        return { status: "W", shift: "RTW / Admin", start: "08:00", end: "16:00", overnight: false, expectedRDO: false, source: "Cycle" };
       }
-      return { status: "O", shift: "Off (RDO)", start: "", end: "", overnight: false, source: "Cycle" };
+      return { status: "O", shift: "Off (RDO)", start: "", end: "", overnight: false, expectedRDO: true, source: "Cycle" };
     }
 
     function getEffectiveShift(iso) {
@@ -486,10 +486,6 @@
     }
 
     function getBaseShift(iso) {
-      if (BAKED_ROSTER[iso]) {
-        const [sc, shift, start, end, ov] = BAKED_ROSTER[iso];
-        return { status: sc, shift, start, end, overnight: Boolean(ov), source: "Roster v1" };
-      }
       return fallbackCycleShift(iso);
     }
 
@@ -511,10 +507,10 @@
       if (typeof effectiveInfo.overtime === "boolean") {
         return effectiveInfo.overtime;
       }
-      const base = getBaseShift(iso);
-      const baseIsRDO = base.status === "O";
-      const nowWorking = effectiveInfo.status === "W" || effectiveInfo.status === "T";
-      return baseIsRDO && nowWorking;
+      const expected = getBaseShift(iso);
+      const cycleExpectsRDO = Boolean(expected.expectedRDO) || expected.status === "O";
+      const hasShift = effectiveInfo.status === "W" || effectiveInfo.status === "T";
+      return cycleExpectsRDO && hasShift;
     }
 
     function render() {
